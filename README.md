@@ -1,252 +1,412 @@
-# CloudFiles — Backend
+# CloudFiles ☁️
 
-API REST responsável por receber arquivos, validar as informações, armazenar os objetos no Amazon S3 e disponibilizar os links de acesso por meio do Amazon CloudFront.
+**Projeto de Sistemas Distribuídos**
 
-## 1. Visão geral do projeto
+**Integrantes:** Monique da Silva Nascimento e Júlio Soares da Silva
 
-O CloudFiles é uma aplicação de armazenamento e disponibilização de arquivos na nuvem. O backend foi desenvolvido em Java com Spring Boot e utiliza serviços da AWS para armazenar e distribuir os arquivos.
+## 1. Sobre o projeto
 
-### Tecnologias e serviços
+O **CloudFiles** é uma aplicação de armazenamento e gerenciamento de arquivos na nuvem, desenvolvida para demonstrar na prática a integração entre serviços de computação, armazenamento e distribuição de conteúdo da Amazon Web Services (AWS).
 
-- **Java 21** — linguagem e ambiente de execução.
-- **Spring Boot** — estrutura da aplicação backend e exposição da API REST.
-- **Maven** — gerenciamento de dependências e execução do projeto.
-- **Amazon EC2 (Elastic Compute Cloud)** — máquina virtual na nuvem utilizada para executar o backend.
-- **Amazon S3 (Simple Storage Service)** — armazenamento dos arquivos enviados.
-- **Amazon CloudFront** — distribuição e entrega dos arquivos armazenados no S3.
-- **AWS SDK for Java** — comunicação do backend com os serviços da AWS.
+A aplicação permite enviar, listar, consultar, renomear, excluir e acessar arquivos por meio de uma interface web simples.
 
-## 2. Arquitetura e papel de cada serviço AWS
+O projeto é dividido em duas partes:
 
-O fluxo geral da aplicação é:
+- **Frontend:** desenvolvido com React, responsável pela interface e interação com o usuário.
+- **Backend:** desenvolvido com Java e Spring Boot, responsável por disponibilizar a API REST, validar as requisições e gerenciar os arquivos armazenados na AWS.
 
-1. O usuário seleciona um arquivo na interface frontend.
-2. O frontend envia o arquivo para a API backend por uma requisição HTTP `POST`.
-3. O backend recebe o arquivo, verifica se ele atende às regras de validação e gera uma chave/identificador para o objeto.
-4. O backend envia o arquivo ao bucket do Amazon S3.
-5. Após o armazenamento, o backend monta a URL pública de distribuição do arquivo usando o domínio do CloudFront.
-6. O backend devolve os dados do arquivo em uma resposta JSON.
-7. Quando alguém acessa a URL retornada, o CloudFront entrega o arquivo a partir do S3, respeitando as permissões configuradas.
+O backend é executado em uma instância Amazon EC2, os arquivos são armazenados no Amazon S3 e sua distribuição é realizada pelo Amazon CloudFront.
 
-### Por que utilizamos o Amazon EC2?
+## 2. Tecnologias e ferramentas
 
-O **Amazon EC2** fornece um servidor virtual na nuvem para executar a aplicação Spring Boot. Em vez de depender exclusivamente de um computador local para iniciar a API, podemos hospedar o backend em uma instância EC2 e permitir que o frontend ou outros clientes acessem a API por meio de um endereço de rede configurado para essa instância.
+| Tecnologia | Utilização |
+|---|---|
+| Java 21 | Linguagem utilizada no backend |
+| Spring Boot | Desenvolvimento da API REST |
+| Maven | Gerenciamento de dependências e build |
+| React | Desenvolvimento da interface frontend |
+| Vite | Ambiente de desenvolvimento do frontend |
+| JavaScript | Implementação das funcionalidades do frontend |
+| AWS SDK for Java | Integração do backend com serviços AWS |
+| Amazon EC2 | Hospedagem e execução do backend |
+| Amazon S3 | Armazenamento dos arquivos |
+| Amazon CloudFront | Distribuição e acesso aos arquivos |
+| Git e GitHub | Controle de versão e colaboração |
+| Postman / Insomnia | Testes das requisições HTTP |
 
-No projeto, o EC2 tem a função de **hospedar e executar o backend/API**. Ele não é o serviço responsável por guardar os arquivos enviados. Essa responsabilidade é do S3.
+## 3. Arquitetura do sistema
 
-O uso do EC2 permite:
+O CloudFiles utiliza diferentes serviços para separar as responsabilidades de processamento, armazenamento e distribuição dos arquivos.
 
-- manter a API executando em um ambiente de servidor na nuvem;
-- disponibilizar os endpoints para acesso remoto, conforme as regras de rede e segurança configuradas;
-- separar a camada de processamento (backend) da camada de armazenamento (S3);
-- demonstrar o provisionamento e a implantação de uma aplicação Java em uma infraestrutura AWS.
+### Fluxo de funcionamento
 
-A instância precisa ter Java compatível, aplicação configurada e regras de rede adequadas. A porta usada pela API neste projeto em desenvolvimento é `8081`; em uma implantação, a exposição dessa porta deve seguir a configuração de segurança adotada. Não inclua IP público, DNS, chaves ou outros dados de acesso neste README.
+```text
+              USUÁRIO
+                 |
+                 v
+          FRONTEND (React)
+                 |
+                 v
+       BACKEND (Spring Boot)
+          AMAZON EC2
+                 |
+                 v
+           AMAZON S3
+        Armazenamento
+                 |
+                 v
+         AMAZON CLOUDFRONT
+        Distribuição dos arquivos
+                 |
+                 v
+              USUÁRIO
+```
 
-### Por que utilizamos o Amazon S3?
+### Serviços AWS utilizados
 
-O S3 é o armazenamento de objetos da aplicação. Os arquivos enviados são guardados em um bucket, sem que o backend precise manter os conteúdos em seu próprio disco.
+**Amazon EC2 — Computação**
 
-Benefícios no projeto:
+O EC2 é responsável por hospedar e executar o backend desenvolvido em Spring Boot.
 
-- armazenamento durável e escalável;
-- separação entre processamento e armazenamento;
-- integração direta com outros serviços AWS;
-- possibilidade de manter o bucket privado e controlar o acesso por políticas.
+Ele funciona como um servidor virtual na nuvem, permitindo que a API fique disponível para receber requisições do frontend e de outros clientes.
 
-### Por que utilizamos o Amazon CloudFront?
+No projeto, foi utilizada uma instância EC2 do tipo `t3.micro`, com Ubuntu 24.04 e Java instalado.
 
-O CloudFront é a rede de distribuição de conteúdo (CDN) usada para entregar os arquivos armazenados no S3. O backend retorna uma URL do domínio CloudFront, em vez de expor diretamente uma URL do bucket.
+**Amazon S3 — Armazenamento**
 
-Benefícios:
+O S3 é responsável por armazenar os arquivos enviados pelos usuários.
 
-- distribuição de conteúdo por uma CDN;
-- possibilidade de reduzir a latência de acesso;
-- camada de distribuição separada do backend;
-- integração com o S3 como origem.
+Quando o backend recebe um arquivo válido, ele realiza o envio para um bucket S3. Os objetos são identificados por chaves geradas pela aplicação.
 
-Neste projeto, o acesso do CloudFront ao bucket é configurado por meio de **Origin Access Control (OAC)**. Assim, o bucket pode permanecer privado, permitindo que a distribuição CloudFront acesse os objetos conforme a política configurada.
+**Amazon CloudFront — Distribuição**
 
-## 3. Requisitos
+O CloudFront é utilizado para disponibilizar os arquivos armazenados no S3.
 
-Para executar o backend localmente, tenha instalado:
+O backend retorna ao frontend uma URL de distribuição do CloudFront, permitindo que o usuário acesse o arquivo sem precisar utilizar diretamente o endereço do bucket.
+
+A integração utiliza Origin Access Control (OAC), permitindo que o CloudFront acesse o bucket conforme as permissões configuradas, mantendo o armazenamento privado.
+
+## 4. Requisitos para execução
+
+Para executar o projeto localmente, são necessários:
 
 - Java JDK 21;
-- Maven (ou utilize o Maven Wrapper, se estiver disponível no repositório);
+- Maven;
+- Node.js e npm;
 - Git;
-- credenciais AWS com permissões estritamente necessárias para a operação no bucket configurado.
+- Conta AWS com os recursos necessários configurados;
+- Credenciais AWS ou uma IAM Role com as permissões necessárias para acessar o S3.
 
-A aplicação também precisa dos valores de configuração do bucket S3 e do domínio CloudFront.
+## 5. Configuração e execução
 
-## 4. Configuração do ambiente
+### 5.1. Clonar os repositórios
 
-### 4.1. Clone o repositório
+O projeto possui dois repositórios independentes.
+
+**Backend:**
 
 ```bash
-git clone [https://github.com/MoniqueeSilva/cloudfiles-backend.git]
+git clone https://github.com/MoniqueeSilva/cloudfiles-backend.git
 cd cloudfiles-backend
 ```
 
-### 4.2. Configure as variáveis de ambiente
+**Frontend:**
 
-Crie um arquivo `.env` na raiz do projeto, conforme o mecanismo de carregamento configurado no `application.properties`:
-
-```env
-AWS_ACCESS_KEY_ID=sua_access_key
-AWS_SECRET_ACCESS_KEY=sua_secret_key
-AWS_REGION=us-east-2
+```bash
+git clone https://github.com/MoniqueeSilva/cloudfiles-frontend.git
+cd cloudfiles-frontend
 ```
 
-Em ambientes AWS, prefira uma **IAM Role** associada à instância EC2, com permissões mínimas necessárias para acessar o bucket. Dessa forma, evita-se armazenar chaves de acesso permanentes na máquina.
+### 5.2. Configuração do backend
 
-### 4.3. Confira as propriedades da aplicação
+Confira as propriedades utilizadas pela aplicação no arquivo:
 
-No `src/main/resources/application.properties`, configure os valores correspondentes ao ambiente:
+```text
+src/main/resources/application.properties
+```
+
+As configurações incluem:
 
 ```properties
 server.port=8081
 
-aws.bucketName=SEU_BUCKET_S3
-aws.region=us-east-2
-cloudfront.domain=SEU_DOMINIO_CLOUDFRONT
+aws.region=${AWS_REGION}
+aws.bucketName=cloudfiles-backend-julio
+
+cloudfront.domain=${CLOUDFRONT_DOMAIN:d36r9035wj7gri.cloudfront.net}
 ```
 
-Os nomes exatos das propriedades devem corresponder aos utilizados pelas classes de configuração do projeto. Não substitua os valores por credenciais. O domínio CloudFront deve ser informado sem inventar um endereço: use o domínio da distribuição criada para o ambiente.
+Os valores devem corresponder aos recursos AWS configurados para o ambiente.
 
-## 5. Executar localmente
+**Credenciais AWS:** a aplicação precisa de uma forma válida de autenticação para acessar o S3. Em ambientes AWS, recomenda-se utilizar uma IAM Role associada à instância EC2, com permissões mínimas necessárias. Para execução local, podem ser utilizadas as credenciais configuradas no ambiente AWS do desenvolvedor.
 
-Na raiz do backend:
+Não compartilhe chaves de acesso, senhas ou outros dados sensíveis no repositório.
+
+### 5.3. Executar o backend
+
+Na pasta do backend, execute:
 
 ```bash
 mvn spring-boot:run
 ```
 
-A API local fica disponível em:
+A API ficará disponível localmente em:
 
 ```text
 http://localhost:8081
 ```
 
-## 6. Endpoints e requisições disponíveis
+### 5.4. Executar o frontend
 
-Atualmente, os endpoints funcionais documentados para arquivos são os seguintes:
+Na pasta do frontend, execute:
 
-| Método HTTP | Endpoint | Finalidade |
+```bash
+npm install
+```
+
+Depois:
+
+```bash
+npm run dev
+```
+
+O frontend ficará disponível em:
+
+```text
+http://localhost:5173
+```
+
+O frontend deve utilizar o endereço correto do backend. Durante o desenvolvimento local, pode ser utilizado `http://localhost:8081/api/arquivos`. Quando o backend estiver hospedado na EC2, deve ser utilizado o endereço de rede configurado para a API.
+
+## 6. Endpoints da API
+
+A API disponibiliza operações para gerenciamento dos arquivos.
+
+| Método HTTP | Endpoint | Descrição |
 |---|---|---|
-| `GET` | `/api/arquivos` | Listar os arquivos armazenados e seus metadados/links |
-| `POST` | `/api/arquivos` | Enviar um novo arquivo para armazenamento |
+| GET | `/health` | Verifica se a API está funcionando |
+| POST | `/api/arquivos` | Envia um arquivo |
+| GET | `/api/arquivos` | Lista os arquivos armazenados |
+| GET | `/api/arquivos/{id}` | Consulta um arquivo pelo identificador |
+| PUT | `/api/arquivos/{id}` | Renomeia um arquivo |
+| DELETE | `/api/arquivos/{id}` | Exclui um arquivo |
 
-### 6.1. GET — listar arquivos
+### 6.1. Verificar a saúde da API
 
-**Requisição**
-
-```http
-GET http://localhost:8081/api/arquivos
-```
-
-Não é necessário enviar corpo (`Body`) para essa requisição.
-
-**Resposta esperada**
-
-Status `200 OK`, com uma lista JSON. Cada item pode conter:
-
-```json
-[
-  {
-    "id": "identificador-do-objeto.png",
-    "nome": "imagem.png",
-    "url": "https://DOMINIO_CLOUDFRONT/identificador-do-objeto.png",
-    "tamanho": 35839,
-    "tipo": "image/png"
-  }
-]
-```
-
-### 6.2. POST — enviar arquivo
-
-**Requisição**
+**Requisição:**
 
 ```http
-POST http://localhost:8081/api/arquivos
+GET /health
 ```
 
-No Postman:
+Status: `200 OK`.
 
-1. Selecione o método `POST`.
-2. Abra **Body**.
-3. Selecione **form-data**.
-4. Crie uma única linha com a chave `arquivo`.
-5. Altere o tipo da chave de `Text` para `File`.
-6. Selecione o arquivo do computador e envie.
+### 6.2. Enviar arquivo
+
+**Requisição:**
+
+```http
+POST /api/arquivos
+```
+
+A requisição deve utilizar `multipart/form-data`.
+
+No Postman ou Insomnia:
+
+1. Selecione o método POST.
+2. Acesse a opção Body.
+3. Selecione Multipart Form ou form-data.
+4. Adicione o campo `arquivo`.
+5. Altere o tipo do campo para File.
+6. Selecione o arquivo e envie a requisição.
 
 | Campo | Tipo | Obrigatório |
 |---|---|---|
-| `arquivo` | File | Sim |
+| arquivo | File | Sim |
 
-Não envie o arquivo como JSON ou como texto. O endpoint espera `multipart/form-data`.
+Status `201 Created`.
 
-**Resposta de sucesso**
+### 6.3. Listar arquivos
 
-O envio retorna `201 Created` e um JSON com os dados do arquivo, por exemplo:
+**Requisição:**
+
+```http
+GET /api/arquivos
+```
+
+Não é necessário enviar corpo.
+
+Status `200 OK`, contendo uma lista dos arquivos armazenados e seus respectivos dados.
+
+### 6.4. Consultar arquivo por identificador
+
+**Requisição:**
+
+```http
+GET /api/arquivos/{id}
+```
+
+Substitua `{id}` pelo identificador retornado no envio ou na listagem.
+
+Status `200 OK`, com os dados do arquivo consultado.
+
+### 6.5. Renomear arquivo
+
+**Requisição:**
+
+```http
+PUT /api/arquivos/{id}
+```
+
+No Postman ou Insomnia, selecione Body → raw → JSON.
+
+**Exemplo de corpo:**
 
 ```json
 {
-  "id": "identificador-gerado.pdf",
-  "nome": "arquivo.pdf",
-  "url": "https://DOMINIO_CLOUDFRONT/identificador-gerado.pdf",
-  "tamanho": 28562,
-  "tipo": "application/pdf"
+  "nome": "novo-nome.pdf"
 }
 ```
 
-## 7. Regras de validação do upload
+Status `200 OK`, com os dados atualizados do arquivo.
 
-O backend valida o arquivo antes de armazená-lo.
+A operação atualiza os metadados do objeto no S3, mantendo seu identificador.
 
-Formatos aceitos:
+### 6.6. Excluir arquivo
+
+**Requisição:**
+
+```http
+DELETE /api/arquivos/{id}
+```
+
+Substitua `{id}` pelo identificador do arquivo que deseja excluir.
+
+Não é necessário enviar corpo.
+
+Status `204 No Content`.
+
+## 7. Regras de validação dos arquivos
+
+O backend realiza validações antes de armazenar os arquivos no S3.
+
+**Formatos permitidos:**
 
 - PDF (`.pdf`);
 - JPEG (`.jpg` e `.jpeg`);
 - PNG (`.png`);
 - Microsoft Word (`.doc` e `.docx`).
 
-Limite de tamanho:
+**Limite de tamanho:**
 
-- máximo de **10 MB** por arquivo.
+- Máximo de 10 MB por arquivo.
 
-Exemplos de situações inválidas testadas:
+**Exemplos de situações rejeitadas:**
 
-- requisição sem o campo/arquivo esperado;
-- tipo de arquivo não permitido;
-- arquivo acima do limite de tamanho.
+- Requisição sem o arquivo obrigatório;
+- Tipo de arquivo não permitido;
+- Arquivo acima do limite de tamanho.
 
-As validações evitam que arquivos fora das regras sejam armazenados. A mensagem e o status HTTP retornados dependem do tipo de erro identificado.
+O backend retorna respostas de erro apropriadas conforme a validação realizada.
 
-## 8. Integração com o frontend
+## 8. Integração entre frontend e backend
 
-O frontend React/Vite consome a API por meio da URL base:
+O frontend React realiza as requisições HTTP para a API Spring Boot.
 
-```text
-http://localhost:8081/api/arquivos
+Durante o desenvolvimento local:
+
+| Aplicação | Endereço |
+|---|---|
+| Frontend | `http://localhost:5173` |
+| Backend | `http://localhost:8081` |
+
+O backend possui configuração de CORS para permitir a comunicação entre as aplicações.
+
+A configuração contempla os métodos HTTP utilizados pelo sistema:
+
+- GET;
+- POST;
+- PUT;
+- DELETE;
+- OPTIONS.
+
+A origem permitida deve corresponder ao endereço do frontend. Em outros ambientes, a configuração deve ser ajustada para os domínios efetivamente utilizados.
+
+## 9. Implantação do backend na EC2
+
+O backend é hospedado em uma instância Amazon EC2 com Ubuntu 24.04.
+
+Para gerar o pacote de implantação, execute na raiz do backend:
+
+```bash
+mvn clean package
 ```
 
-Em desenvolvimento local:
+O arquivo JAR é gerado no diretório:
 
-- frontend: `http://localhost:5173`;
-- backend: `http://localhost:8081`.
+```text
+target/api-0.0.1-SNAPSHOT.jar
+```
 
-A configuração de CORS do backend permite a origem local do frontend e os métodos usados pela aplicação (`GET`, `POST` e `OPTIONS`). Em produção, a origem permitida deve ser ajustada para o domínio real do frontend, evitando liberar origens desnecessárias.
+Para transferir o pacote para a EC2, utilize o procedimento de acesso configurado para a instância:
 
-Quando o backend estiver hospedado na EC2, o frontend deverá apontar para o endereço público/DNS ou domínio configurado para a API, e não para `localhost`. O valor deve ser configurado conforme o ambiente de implantação.
+```bash
+scp -i CAMINHO_DA_CHAVE.pem \
+target/api-0.0.1-SNAPSHOT.jar \
+ubuntu@IP_OU_DNS_DA_EC2:~/
+```
 
-## 9. Testes
+Conecte-se à instância:
 
-Para validar a API teste:
+```bash
+ssh -i CAMINHO_DA_CHAVE.pem ubuntu@IP_OU_DNS_DA_EC2
+```
 
-1. `GET /api/arquivos` — verificar se a listagem retorna `200 OK`.
-2. `POST /api/arquivos` com arquivo permitido — verificar `201 Created`.
-3. `GET /api/arquivos` novamente — confirmar que o novo arquivo aparece na listagem.
-4. `POST /api/arquivos` sem selecionar arquivo — verificar `400 Bad Request`.
-5. `POST /api/arquivos` com `.txt` — verificar rejeição do formato.
-6. `POST /api/arquivos` com arquivo maior que 10 MB — verificar rejeição pelo limite de tamanho.
-7. Abrir a URL CloudFront devolvida no POST ou GET — confirmar que o arquivo é entregue.
+Após transferir o JAR, execute a aplicação utilizando Java:
+
+```bash
+nohup java -jar api-0.0.1-SNAPSHOT.jar > log.txt 2>&1 &
+```
+
+Para consultar os registros:
+
+```bash
+cat log.txt
+```
+
+A instância deve possuir Java compatível, autenticação AWS configurada e regras de rede apropriadas para permitir o acesso à API.
+
+**Observação:** os comandos de implantação devem utilizar os dados reais do ambiente, sem inserir chaves privadas ou credenciais no repositório.
+
+## 10. Testes da aplicação
+
+As funcionalidades podem ser testadas utilizando Postman ou Insomnia.
+
+| Teste | Resultado esperado |
+|---|---|
+| GET `/health` | API funcionando — 200 |
+| POST `/api/arquivos` com arquivo permitido | Arquivo enviado — 201 |
+| GET `/api/arquivos` | Listagem retornada — 200 |
+| GET `/api/arquivos/{id}` | Dados do arquivo — 200 |
+| PUT `/api/arquivos/{id}` | Nome atualizado — 200 |
+| DELETE `/api/arquivos/{id}` | Arquivo excluído — 204 |
+| POST sem arquivo | Requisição rejeitada |
+| POST com formato não permitido | Arquivo rejeitado |
+| POST com arquivo acima de 10 MB | Arquivo rejeitado |
+
+## 11. Objetivo acadêmico
+
+O CloudFiles foi desenvolvido como atividade prática da disciplina de **Sistemas Distribuídos**, com o objetivo de demonstrar a construção de uma aplicação distribuída utilizando serviços de computação em nuvem.
+
+Por meio do projeto, foram trabalhados conceitos como:
+
+- Comunicação entre aplicações por meio de API REST;
+- Separação entre frontend, backend e armazenamento;
+- Hospedagem de aplicações em máquinas virtuais na nuvem;
+- Armazenamento de objetos em serviços distribuídos;
+- Distribuição de conteúdo por meio de CDN;
+- Integração de diferentes serviços da AWS.
+
+---
+
+**CloudFiles — Seus arquivos, em um só lugar.**
